@@ -57,4 +57,16 @@ jobs:
       - name: Start service
         run: |
           sudo systemctl start lc-recorder
-          sudo systemctl status lc-recorder --no-pager
+
+      - name: Check the app is responding
+        run: |
+          for i in $(seq 1 45); do
+            if curl -fsS -m 5 -o /dev/null http://localhost:8080/api/auth/authenticate/health 2>/dev/null; then
+              echo "Backend is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Backend did not respond after starting.
+          systemctl status lc-recorder --no-pager --lines=0 || true
+          exit 1
