@@ -34,7 +34,7 @@ jobs:
       - name: Deploy to server
         working-directory: client
         env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PATH: ${{ secrets.CLIENT_DEPLOY_PATH }}
         run: |
           sudo rm -rf "$DEPLOY_PATH"
           sudo mkdir -p "$DEPLOY_PATH"

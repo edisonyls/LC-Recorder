@@ -27,7 +27,7 @@ jobs:
 
       - name: Deploy to production server
         env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PATH: ${{ secrets.BE_DEPLOY_PATH }}
 
         run: |
           # Create deployment directory if it doesn't exist
