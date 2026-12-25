@@ -2,6 +2,7 @@ package com.yls.ylslc.question;
 
 import com.yls.ylslc.config.response.Response;
 import com.yls.ylslc.mappers.Mapper;
+import com.yls.ylslc.user.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,12 +23,15 @@ import java.util.*;
 @CrossOrigin(origins = { "https://ylslc.edisonyls.com", "http://localhost:3000" })
 public class QuestionController {
     private final QuestionService questionService;
+    private final UserService userService;
     private final Mapper<QuestionEntity, QuestionDto> questionMapper;
 
     @Autowired
-    public QuestionController(QuestionService theQuestionService, 
+    public QuestionController(QuestionService theQuestionService,
+            UserService userService,
             Mapper<QuestionEntity, QuestionDto> questionMapper) {
         this.questionService = theQuestionService;
+        this.userService = userService;
         this.questionMapper = questionMapper;
     }
 
@@ -177,6 +181,9 @@ public class QuestionController {
 
     @GetMapping("/stats/{userId}")
     public Response getDifficultyDistribution(@PathVariable UUID userId) {
+        if (!userService.getCurrentUser().getId().equals(userId)) {
+            return Response.failed(HttpStatus.FORBIDDEN, "You can only view your own statistics!");
+        }
         return Response.ok(questionService.getQuestionStats(userId), "Data retrieved successfully!");
     }
 

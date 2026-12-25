@@ -26,6 +26,10 @@ public class UserController {
 
     @GetMapping(path = "/{id}")
     public Response getCurrentUserById(@PathVariable("id") UUID id) {
+        UserEntity currentUser = userService.getCurrentUser();
+        if (!currentUser.getId().equals(id) && currentUser.getRole() != Role.ADMIN) {
+            return Response.failed(HttpStatus.FORBIDDEN, "You can only view your own profile!");
+        }
         UserEntity userEntity = userService.getCurrentUserById(id);
         UserDto userDto = userMapper.mapTo(userEntity);
         return Response.ok(userDto, "Current user retrieved successfully!");
@@ -38,6 +42,7 @@ public class UserController {
         return Response.ok(userDto, "Current user retrieved successfully!");
     }
 
+    // ADMIN only, enforced in SecurityConfig
     @GetMapping(path = "/find/{username}")
     public Response getUserByUsername(@PathVariable("username") String username) {
         Optional<UserEntity> foundUser = userService.findOneByUsername(username);

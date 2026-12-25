@@ -27,6 +27,7 @@ public class NotebookServiceImpl implements NotebookService {
     @Override
     public NotebookDto createNotebook(NotebookEntity notebookEntity) {
         UserEntity userEntity = userService.getCurrentUser();
+        notebookEntity.setId(null);
         notebookEntity.setUser(userEntity);
         NotebookEntity savedEntity = notebookRepository.save(notebookEntity);
         return notebookMapper.mapTo(savedEntity);
@@ -46,13 +47,12 @@ public class NotebookServiceImpl implements NotebookService {
 
     @Override
     public boolean isExist(UUID id) {
-        return notebookRepository.existsById(id);
+        return notebookRepository.existsByIdAndUser(id, userService.getCurrentUser());
     }
 
     @Override
     public NotebookDto updateName(UUID id, String name) {
-        NotebookEntity notebookEntity = notebookRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Notebook not found"));
+        NotebookEntity notebookEntity = getOwnedNotebook(id);
         notebookEntity.setName(name);
         NotebookEntity savedEntity = notebookRepository.save(notebookEntity);
         return notebookMapper.mapTo(savedEntity);
@@ -64,8 +64,7 @@ public class NotebookServiceImpl implements NotebookService {
         String username = userService.getCurrentUser().getUsername();
         String sanitizedUsername = username.replaceAll("[^a-zA-Z0-9_-]", "_");
         
-        NotebookEntity notebookEntity = notebookRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Notebook not found"));
+        NotebookEntity notebookEntity = getOwnedNotebook(id);
         
         // Delete the entire notebook image directory (which contains all node subdirectories)
         Path imageFolderPath = Paths.get(
@@ -98,8 +97,7 @@ public class NotebookServiceImpl implements NotebookService {
 
     @Override
     public NotebookDto addNode(UUID notebookId, String parentNodeId, NotebookNode node) {
-        NotebookEntity notebook = notebookRepository.findById(notebookId)
-                .orElseThrow(() -> new RuntimeException("Notebook not found"));
+        NotebookEntity notebook = getOwnedNotebook(notebookId);
 
         if (parentNodeId == null || parentNodeId.isEmpty()) {
             treeService.addRootNode(notebook, node);
@@ -116,8 +114,7 @@ public class NotebookServiceImpl implements NotebookService {
 
     @Override
     public NotebookDto updateNode(UUID notebookId, String nodeId, String name, String content) {
-        NotebookEntity notebook = notebookRepository.findById(notebookId)
-                .orElseThrow(() -> new RuntimeException("Notebook not found"));
+        NotebookEntity notebook = getOwnedNotebook(notebookId);
 
         boolean updated = treeService.updateNode(notebook, nodeId, name, content);
         if (!updated) {
@@ -130,8 +127,7 @@ public class NotebookServiceImpl implements NotebookService {
 
     @Override
     public NotebookDto deleteNode(UUID notebookId, String nodeId) {
-        NotebookEntity notebook = notebookRepository.findById(notebookId)
-                .orElseThrow(() -> new RuntimeException("Notebook not found"));
+        NotebookEntity notebook = getOwnedNotebook(notebookId);
 
         boolean removed = treeService.removeNodeById(notebook, nodeId);
         if (!removed) {
@@ -144,8 +140,7 @@ public class NotebookServiceImpl implements NotebookService {
 
     @Override
     public NotebookNode findNode(UUID notebookId, String nodeId) {
-        NotebookEntity notebook = notebookRepository.findById(notebookId)
-                .orElseThrow(() -> new RuntimeException("Notebook not found"));
+        NotebookEntity notebook = getOwnedNotebook(notebookId);
 
         NotebookNode node = treeService.findNodeById(notebook, nodeId);
         if (node == null) {
@@ -199,6 +194,12 @@ public class NotebookServiceImpl implements NotebookService {
         } catch (IOException e) {
             throw new RuntimeException("Failed to delete image", e);
         }
+    }
+
+    // Someone else's notebook is reported the same way as one that doesn't exist
+    private NotebookEntity getOwnedNotebook(UUID id) {
+        return notebookRepository.findByIdAndUser(id, userService.getCurrentUser())
+                .orElseThrow(() -> new RuntimeException("Notebook not found"));
     }
 
     public NotebookServiceImpl(NotebookRepository notebookRepository,

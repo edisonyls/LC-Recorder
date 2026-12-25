@@ -38,15 +38,16 @@ public class AuthServiceImpl implements AuthService {
                 return Response.failed(HttpStatus.BAD_REQUEST, "Password is required!");
             }
             
-            // Check if user already exists
-            if (userRepository.findByUsername(request.getUsername()).isPresent()) {
+            // Check the trimmed username, since that's what gets saved
+            String username = request.getUsername().trim();
+            if (userRepository.findByUsername(username).isPresent()) {
                 return Response.failed(HttpStatus.CONFLICT, "User registered before!");
             }
             
             UserEntity user = new UserEntity();
             user.setFirstName(request.getFirstName());
             user.setLastName(request.getLastName());
-            user.setUsername(request.getUsername().trim());
+            user.setUsername(username);
             user.setPassword(passwordEncoder.encode(request.getPassword()));
             
             // Never trust a client-supplied role: every new account starts as REGULAR

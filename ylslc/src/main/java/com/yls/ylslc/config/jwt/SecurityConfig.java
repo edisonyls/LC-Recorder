@@ -57,7 +57,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/authenticate/**", "/api/auth/register/**").permitAll()
                         .requestMatchers("/api/health/**").permitAll()
                         .requestMatchers("/admin_only/**").hasAuthority("ADMIN")
-                        .requestMatchers("/api/user/all").hasAuthority("ADMIN")
+                        .requestMatchers("/api/user/all", "/api/user/find/**").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/user/**").hasAuthority("ADMIN")
                         .anyRequest().authenticated())
                 .userDetailsService(userDetailsService)

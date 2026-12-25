@@ -60,6 +60,7 @@ public class QuestionServiceImpl implements QuestionService {
     @Override
     public QuestionEntity createQuestion(QuestionEntity questionEntity) {
         UserEntity userEntity = userService.getCurrentUser();
+        questionEntity.setId(null);
         questionEntity.setUser(userEntity);
         return questionRepository.save(questionEntity);
     }
@@ -76,8 +77,7 @@ public class QuestionServiceImpl implements QuestionService {
         // delete bucket if exist
         String username = userService.getCurrentUser().getUsername();
         String sanitizedUsername = username.replaceAll("[^a-zA-Z0-9_-]", "_");
-        QuestionEntity question = questionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Question not found with id: " + id));
+        QuestionEntity question = getOwnedQuestion(id);
         Path imageFolderPath = Paths.get(
                 System.getProperty("user.home"),
                 "ylslc_images",
@@ -105,7 +105,7 @@ public class QuestionServiceImpl implements QuestionService {
     @Override
     @Transactional
     public QuestionDto partialUpdate(UUID id, QuestionEntity questionEntity) {
-        QuestionEntity updatedEntity = questionRepository.findById(id).map(existingQuestion -> {
+        QuestionEntity updatedEntity = findOwnedQuestion(id).map(existingQuestion -> {
             Optional.ofNullable(questionEntity.getNumber()).ifPresent(existingQuestion::setNumber);
             Optional.ofNullable(questionEntity.getTitle()).ifPresent(existingQuestion::setTitle);
             Optional.ofNullable(questionEntity.getDifficulty()).ifPresent(existingQuestion::setDifficulty);
@@ -134,7 +134,11 @@ public class QuestionServiceImpl implements QuestionService {
         String username = rawUsername.replaceAll("[^a-zA-Z0-9_-]", "_");
 
         String baseDir = System.getProperty("user.home") + "/ylslc_images/solution_images";
-        Path uploadDir = Paths.get(baseDir, username, questionNumber);
+        Path userDir = Paths.get(baseDir, username);
+        Path uploadDir = userDir.resolve(questionNumber).normalize();
+        if (!uploadDir.startsWith(userDir)) {
+            throw new IllegalArgumentException("Invalid question number");
+        }
         try {
             Files.createDirectories(uploadDir);
             Path filePath = uploadDir.resolve(filename);
@@ -175,15 +179,14 @@ public class QuestionServiceImpl implements QuestionService {
     @Override
     @Transactional
     public QuestionDto getQuestionById(UUID id) {
-        QuestionEntity questionEntity = questionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Question not found with id: " + id));
+        QuestionEntity questionEntity = getOwnedQuestion(id);
         return questionMapper.mapTo(questionEntity);
     }
 
     @Override
     @Transactional
     public QuestionDto updateStar(UUID id) {
-        QuestionEntity updatedEntity = questionRepository.findById(id).map(question -> {
+        QuestionEntity updatedEntity = findOwnedQuestion(id).map(question -> {
             Boolean currentStar = question.getStar();
             if (currentStar == null) {
                 question.setStar(true);
@@ -198,8 +201,16 @@ public class QuestionServiceImpl implements QuestionService {
 
     @Override
     public Integer getQuestionNumber(UUID id) {
-        return questionRepository.findById(id)
-                .map(QuestionEntity::getNumber)
+        return getOwnedQuestion(id).getNumber();
+    }
+
+    private Optional<QuestionEntity> findOwnedQuestion(UUID id) {
+        return questionRepository.findByIdAndUsername(id, userService.getCurrentUser().getUsername());
+    }
+
+    // Someone else's question is reported the same way as one that doesn't exist
+    private QuestionEntity getOwnedQuestion(UUID id) {
+        return findOwnedQuestion(id)
                 .orElseThrow(() -> new RuntimeException("Question not found with id: " + id));
     }
 
