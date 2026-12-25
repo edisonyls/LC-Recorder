@@ -1,8 +1,11 @@
 package com.yls.ylslc.config.jwt;
 
 import com.yls.ylslc.user.UserDetailsServiceImpl;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -54,11 +57,20 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/authenticate/**", "/api/auth/register/**").permitAll()
                         .requestMatchers("/api/health/**").permitAll()
                         .requestMatchers("/admin_only/**").hasAuthority("ADMIN")
+                        .requestMatchers("/api/user/all").hasAuthority("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/user/**").hasAuthority("ADMIN")
                         .anyRequest().authenticated())
                 .userDetailsService(userDetailsService)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                .exceptionHandling(exception -> exception.authenticationEntryPoint(customAuthenticationEntryPoint));
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint(customAuthenticationEntryPoint)
+                        .accessDeniedHandler((request, response, denied) -> {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.getWriter().write(
+                                    "{\"error\": \"Forbidden\", \"message\": \"You don't have permission to do this\"}");
+                        }));
         return http.build();
     }
 

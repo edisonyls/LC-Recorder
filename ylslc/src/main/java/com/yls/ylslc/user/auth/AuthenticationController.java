@@ -39,25 +39,4 @@ public class AuthenticationController {
     public Response login(@RequestBody UserEntity request){
         return authServiceImpl.authenticate(request);
     }
-
-    @PostMapping(path = "/authenticate/debug")
-    public Response debugLogin(@RequestBody UserEntity request){
-        // Debug endpoint to check if user exists and basic info
-        if (request.getUsername() == null || request.getUsername().trim().isEmpty()) {
-            return Response.failed(org.springframework.http.HttpStatus.BAD_REQUEST, "Username is required!");
-        }
-        
-        try {
-            UserEntity user = authServiceImpl.findUserByUsername(request.getUsername().trim());
-            if (user != null) {
-                return Response.ok("User found: " + user.getUsername() + ", Role: " + user.getRole(), 
-                    "User exists in database");
-            } else {
-                return Response.failed(org.springframework.http.HttpStatus.NOT_FOUND, "User not found!");
-            }
-        } catch (Exception e) {
-            return Response.failed(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR, 
-                "Error checking user: " + e.getMessage());
-        }
-    }
 }

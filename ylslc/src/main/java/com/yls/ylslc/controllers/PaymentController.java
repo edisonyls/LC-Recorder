@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -25,7 +27,11 @@ public class PaymentController {
 
     @PostMapping
     public Response processPayment(@RequestParam String currentRole,
-            @RequestParam String upgradeRole) {
+            @RequestParam String upgradeRole,
+            @RequestParam(required = false) String secretKey) {
+        if (!isValidSecretKey(secretKey)) {
+            return Response.failed(HttpStatus.UNAUTHORIZED, "Invalid secret key provided.");
+        }
         UserEntity user = userService.getCurrentUser();
         if (!user.getRole().toString().equals(currentRole)) {
             return Response.failed(HttpStatus.BAD_REQUEST, "Provided currentRole does not match!");
@@ -66,11 +72,17 @@ public class PaymentController {
 
     @PostMapping("verify")
     public Response verifyUpgradeSecret(@RequestParam String secretKey) {
-        if (secretKey.equals(paymentSecretKey)) {
+        if (isValidSecretKey(secretKey)) {
             return Response.ok("Secret key verified successfully!");
         } else {
             return Response.failed(HttpStatus.UNAUTHORIZED, "Invalid secret key provided.");
         }
+    }
+
+    private boolean isValidSecretKey(String secretKey) {
+        return secretKey != null && MessageDigest.isEqual(
+                secretKey.getBytes(StandardCharsets.UTF_8),
+                paymentSecretKey.getBytes(StandardCharsets.UTF_8));
     }
 
     @Autowired

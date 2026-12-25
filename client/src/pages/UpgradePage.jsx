@@ -116,12 +116,14 @@ const UpgradePage = () => {
   const handleConfirm = async (enteredKey) => {
     setIsLoading(true);
     try {
+      // Sent as a form body so the secret key stays out of the URL
       const response = await axiosInstance.post(
-        `/payment/verify?secretKey=${encodeURIComponent(enteredKey)}`
+        "payment/verify",
+        new URLSearchParams({ secretKey: enteredKey }),
       );
 
       if (response.data.serverMessage === "SUCCESS") {
-        handleUpgrade();
+        handleUpgrade(enteredKey);
         setDialogOpen(false);
         setSecretKey("");
         toast.success("Secret key verified! Processing upgrade...");
@@ -150,7 +152,7 @@ const UpgradePage = () => {
     }
   };
 
-  const handleUpgrade = async () => {
+  const handleUpgrade = async (enteredKey) => {
     const currentRole = user?.role;
     var newRole = pkgName.toUpperCase();
     if (newRole === "PREMIUM-PLUS") {
@@ -162,12 +164,14 @@ const UpgradePage = () => {
     }
 
     try {
-      const response = await axiosInstance.get("user/payment", {
-        params: {
+      const response = await axiosInstance.post(
+        "payment",
+        new URLSearchParams({
           currentRole: currentRole,
           upgradeRole: newRole,
-        },
-      });
+          secretKey: enteredKey,
+        }),
+      );
 
       if (response.data.status === 200) {
         toast.success("Upgrade successfully!");
@@ -374,7 +378,11 @@ const UpgradePage = () => {
               sx={{ mt: 1, justifyContent: "center" }}
             >
               {packages.map((pkg, i) => (
-                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={i} sx={{ display: "flex", flexDirection: "column", }}>
+                <Grid
+                  size={{ xs: 12, sm: 6, md: 4 }}
+                  key={i}
+                  sx={{ display: "flex", flexDirection: "column" }}
+                >
                   <Paper
                     elevation={pkg.popular ? 20 : 8}
                     sx={{
@@ -529,8 +537,8 @@ const UpgradePage = () => {
                               background: feat.isHeader
                                 ? "rgba(185, 242, 255, 0.15)"
                                 : feat.isExtra
-                                ? "rgba(185, 242, 255, 0.1)"
-                                : "rgba(255, 255, 255, 0.05)",
+                                  ? "rgba(185, 242, 255, 0.1)"
+                                  : "rgba(255, 255, 255, 0.05)",
                             }}
                           >
                             {feat.isHeader ? (
@@ -773,26 +781,26 @@ const UpgradePage = () => {
                 }}
                 slotProps={{
                   input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <LockIcon sx={{ color: grey[400] }} />
-                    </InputAdornment>
-                  ),
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        onClick={() => setShowPassword(!showPassword)}
-                        edge="end"
-                        sx={{ color: grey[400] }}
-                      >
-                        {showPassword ? (
-                          <VisibilityOffIcon />
-                        ) : (
-                          <VisibilityIcon />
-                        )}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <LockIcon sx={{ color: grey[400] }} />
+                      </InputAdornment>
+                    ),
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          onClick={() => setShowPassword(!showPassword)}
+                          edge="end"
+                          sx={{ color: grey[400] }}
+                        >
+                          {showPassword ? (
+                            <VisibilityOffIcon />
+                          ) : (
+                            <VisibilityIcon />
+                          )}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
                   },
                 }}
               />

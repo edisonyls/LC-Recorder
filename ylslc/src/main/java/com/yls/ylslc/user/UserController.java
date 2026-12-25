@@ -5,7 +5,6 @@ import com.yls.ylslc.mappers.Mapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,70 +48,27 @@ public class UserController {
                 Response.failed(HttpStatus.NOT_FOUND, "User <" + username + "> doesn't exist!"));
     }
 
+    // ADMIN only, enforced in SecurityConfig
     @DeleteMapping(path = "/{id}")
-    public Response deleteUser(
-            @PathVariable("id") UUID id,
-            @RequestBody UserDto userDto) {
-        Optional<UserEntity> foundUser = userService.findOneByUsername(userDto.getUsername());
-        if (foundUser.isPresent()) {
-            if (foundUser.get().getId().equals(id)) {
-                return Response.failed(HttpStatus.BAD_REQUEST, "You can't delete yourself!");
-            }
-            if (foundUser.get().getRole().equals(Role.ADMIN)) {
-                userService.delete(id);
-                return Response.ok(null, "User with id <" + id + "> deleted successfully!");
-            } else {
-                return Response.failed(HttpStatus.BAD_REQUEST,
-                        "Unauthorized action performed - need ADMIN permission!");
-            }
-        } else {
-            return Response.failed(HttpStatus.BAD_REQUEST, "Action performed failed!");
+    public Response deleteUser(@PathVariable("id") UUID id) {
+        if (userService.getCurrentUser().getId().equals(id)) {
+            return Response.failed(HttpStatus.BAD_REQUEST, "You can't delete yourself!");
         }
+        userService.delete(id);
+        return Response.ok(null, "User with id <" + id + "> deleted successfully!");
     }
 
     @PutMapping(path = "/{id}")
     public Response updateUser(
             @PathVariable("id") UUID id,
             @RequestBody UserDto userDto) {
+        if (!userService.getCurrentUser().getId().equals(id)) {
+            return Response.failed(HttpStatus.FORBIDDEN, "You can only update your own profile!");
+        }
         UserEntity userEntity = userMapper.mapFrom(userDto);
         UserEntity updatedUser = userService.updateUser(id, userEntity);
         return Response.ok(userMapper.mapTo(updatedUser),
                 "User " + updatedUser.getUsername() + " updated successfully!");
-    }
-
-    private final List<String> validRoles = Arrays.asList("REGULAR", "PREMIUM", "PREPLUS");
-    private final List<String> upgradeRoles = Arrays.asList("PREMIUM", "PREPLUS");
-
-    @GetMapping("payment")
-    public Response processPayment(@RequestParam String currentRole,
-            @RequestParam String upgradeRole) {
-        UserEntity user = userService.getCurrentUser();
-        if (!user.getRole().toString().equals(currentRole)) {
-            return Response.failed(HttpStatus.BAD_REQUEST, "Provided currentRole does not match!");
-        }
-        if (!validRoles.contains(currentRole)) {
-            return Response.failed(HttpStatus.BAD_REQUEST, "Invalid current role provided.");
-        }
-
-        // Validate upgrade role
-        if (!upgradeRoles.contains(upgradeRole)) {
-            return Response.failed(HttpStatus.BAD_REQUEST, "Invalid upgrade role provided.");
-        }
-
-        // Check if the upgrade is valid
-        if (currentRole.equals(upgradeRole)) {
-            return Response.failed(HttpStatus.BAD_REQUEST, "User is already in the requested role.");
-        } else if (currentRole.equals("PREMIUM") && upgradeRole.equals("REGULAR")) {
-            return Response.failed(HttpStatus.BAD_REQUEST, "Downgrade is not allowed.");
-        } else if (currentRole.equals("PREPLUS") && (upgradeRole.equals("REGULAR") || upgradeRole.equals("PREMIUM"))) {
-            return Response.failed(HttpStatus.BAD_REQUEST, "Downgrade is not allowed.");
-        }
-
-        // Simulate role upgrade
-        // In a real-world scenario, you would update the user's role in the database
-        userService.updateUserRole(user.getId(), upgradeRole);
-
-        return Response.ok("Payment successful! User role updated to " + upgradeRole);
     }
 
     @PostMapping("/payment/upgrade-admin")
